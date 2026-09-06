@@ -72,7 +72,12 @@
     },
     "scripts": {
         "test:unit": "phpunit -c dev/phpunit/module-unit.xml",
-        "test:phpcs": "phpcs -p"
+        "test:phpcs": "phpcs -p",
+        "test:unit-fixtures": "phpunit -c dev/fixtures/Tradeaze/DevFixtures/Test/Unit/phpunit.xml",
+        "test:unit-all": [
+            "@test:unit",
+            "@test:unit-fixtures"
+        ]
     },
     "suggest": {
         "magento/framework": "Required for running inside Magento 2.4.6–2.4.9",
@@ -89,6 +94,11 @@
         ],
         "psr-4": {
             "Tradeaze\\ApiIntegration\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tradeaze\\DevFixtures\\": "dev/fixtures/Tradeaze/DevFixtures/"
         }
     }
 }

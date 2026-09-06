@@ -66,6 +66,9 @@ jobs:
         # against composer dependencies alone.
         run: vendor/bin/phpunit -c dev/phpunit/module-unit.xml
 
+      - name: Run dev-fixtures unit tests
+        run: vendor/bin/phpunit -c dev/fixtures/Tradeaze/DevFixtures/Test/Unit/phpunit.xml
+
   phpcs:
     name: PHP_CodeSniffer (Magento2 standard)
     runs-on: ubuntu-latest

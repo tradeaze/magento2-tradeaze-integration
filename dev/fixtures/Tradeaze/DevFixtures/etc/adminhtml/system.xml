@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Tradeaze Ltd. All rights reserved.
+ * See COPYING.txt for license details.
+ *
+ * Dev-store-only configuration. This module is never shipped, so exposing a
+ * writable API URL here carries none of the risk it would in production.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="tradeaze_dev" translate="label" sortOrder="900" showInDefault="1"
+                 showInWebsite="0" showInStore="0">
+            <class>separator-top</class>
+            <label>Tradeaze Dev Fixtures</label>
+            <tab>service</tab>
+            <resource>Magento_Config::config</resource>
+            <group id="mock" translate="label" type="text" sortOrder="10" showInDefault="1"
+                   showInWebsite="0" showInStore="0">
+                <label>Mock API</label>
+                <field id="url" translate="label comment" type="text" sortOrder="10"
+                       showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Mock API Base URL</label>
+                    <comment><![CDATA[Leave empty to call the real Tradeaze API. Set to
+                    <code>http://tradeaze-mock</code> to redirect all *.tradeaze.app requests to the
+                    local mock service. Requires a cache flush.]]></comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
