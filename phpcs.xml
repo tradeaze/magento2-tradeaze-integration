@@ -2,9 +2,16 @@
 <ruleset name="MagentoStandards">
     <description>Apply Magento2 coding standard to this module.</description>
 
-    <!-- Scan everything except vendor -->
+    <!-- Scan everything except vendor and the git-ignored dev store installs
+         (dev/magento, dev/magento-2.4.9, ...). The dev-only fixtures module
+         is linted: it is real PHP we maintain. -->
     <file>.</file>
     <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>dev/magento*/*</exclude-pattern>
+    <!-- A standalone PHP built-in-server script for the mock API: procedural
+         by nature and outside Magento's runtime, so the Magento2 standard
+         does not meaningfully apply to it. -->
+    <exclude-pattern>dev/mock-tradeaze/*</exclude-pattern>
 
     <!-- Use Magento2 standard -->
     <rule ref="Magento2"/>
