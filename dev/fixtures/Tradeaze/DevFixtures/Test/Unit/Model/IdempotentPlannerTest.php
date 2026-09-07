@@ -73,8 +73,10 @@ class IdempotentPlannerTest extends TestCase
     }
 
     /**
-     * Asserting the field LIST, not merely the action, is what stops the
-     * seeder clobbering a developer's deliberate local edits on each re-run.
+     * Asserting the field LIST, not merely the action, pins divergentFields()
+     * itself: it must identify exactly what drifted. The writer then reports
+     * that list for the source, and it is what makes a skip a genuine no-op
+     * rather than an unconditional rewrite.
      */
     public function testPatchesOnlyTheDivergentFields(): void
     {
