@@ -1,11 +1,13 @@
 # Tradeaze_ApiIntegration for Magento 2
 
+[![CI](https://github.com/tradeaze/magento2-tradeaze-integration/actions/workflows/ci.yml/badge.svg)](https://github.com/tradeaze/magento2-tradeaze-integration/actions/workflows/ci.yml)
+
 **Package:** `tradeaze/magento2-tradeaze-integration`
 **Type:** Magento 2 Extension
 **License:** OSL-3.0
 **Copyright:** Tradeaze Ltd (original development by [Foundation Commerce Ltd](https://foundationcommerce.co.uk/))
 
-**Magento Versions:** 2.4.6 - 2.4.8
+**Magento Versions:** 2.4.6 - 2.4.9
 **PHP Versions:** 8.2 - 8.4
 
 ---
@@ -43,7 +45,7 @@ bin/magento cache:flush
 
 ### Requirements
 
-- Magento 2.4.6 – 2.4.8
+- Magento 2.4.6 – 2.4.9
 - PHP 8.2 – 8.4
 - Valid Tradeaze API token
 - Magento Multi-Source Inventory (MSI) modules installed and configured
@@ -285,6 +287,25 @@ The Tradeaze Order Status column is added to the sales order grid with a dropdow
 ### External
 
 - `guzzlehttp/guzzle ^7.0`
+
+---
+
+## Development
+
+The plugin itself is just `src/` + `composer.json`. Everything under `dev/`,
+`.github/` and `docs/` is excluded from Composer dist archives, so merchants
+never receive the development tooling.
+
+A one-command local dev store (Magento 2.4.7, 2.4.8 or 2.4.9 from the Mage-OS
+mirror, with this module mounted into `app/code`) and instructions for running
+the unit tests and coding-standard checks live in
+[docs/development.md](docs/development.md):
+
+```bash
+./dev/setup.sh
+```
+
+CI runs PHPUnit and phpcs (Magento2 standard) on every push and pull request.
 
 ---
 
