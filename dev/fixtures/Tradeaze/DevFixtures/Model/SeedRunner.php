@@ -60,6 +60,7 @@ class SeedRunner
      * @param EavConfig $eavConfig
      * @param IndexerRegistry $indexerRegistry
      * @param State $appState
+     * @param ApiTarget $apiTarget
      * @param IdempotentPlanner $planner
      * @param FixtureVerifier $verifier
      * @param StorefrontPlacement $storefrontPlacement
@@ -77,6 +78,7 @@ class SeedRunner
         private readonly EavConfig $eavConfig,
         private readonly IndexerRegistry $indexerRegistry,
         private readonly State $appState,
+        private readonly ApiTarget $apiTarget,
         private readonly IdempotentPlanner $planner,
         private readonly FixtureVerifier $verifier,
         private readonly StorefrontPlacement $storefrontPlacement
@@ -265,6 +267,16 @@ class SeedRunner
             $this->indexerRegistry->get($indexerId)->reindexAll();
         }
         $log('  reindexed: ' . implode(', ', self::INDEXERS));
+    }
+
+    /**
+     * Describe which API the store will actually talk to
+     *
+     * @return string
+     */
+    public function describeApiTarget(): string
+    {
+        return $this->apiTarget->describe();
     }
 
     /**

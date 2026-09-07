@@ -69,6 +69,7 @@ class SeedCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $this->runner->prepareAreaAndScope();
+        $output->writeln('API target: ' . $this->runner->describeApiTarget());
 
         try {
             if (!$input->getOption(self::OPTION_VERIFY)) {

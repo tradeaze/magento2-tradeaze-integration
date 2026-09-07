@@ -143,6 +143,21 @@ until you switch back.
 
 ### Which mode am I in?
 
+Every seed and every `--verify` prints the resolved target, so the fastest
+answer is:
+
+```bash
+bin/magento tradeaze:dev:seed --verify
+# API target: MOCK — *.tradeaze.app requests are rewritten to http://tradeaze-mock ...
+# API target: REAL API https://stage-api.tradeaze.app — live requests ...
+# API target: REAL API https://stage-api.tradeaze.app — but the integration is disabled ...
+```
+
+That last line matters: with no token the carrier silently offers nothing, so
+"no Tradeaze rate" means "no token" rather than anything about your change.
+
+The underlying values, if you want them directly:
+
 ```bash
 bin/magento config:show tradeaze_dev/mock/url    # a URL = mock, empty = real API
 bin/magento config:show tradeaze_api/general/api_mode   # test = staging, live = production
@@ -194,6 +209,27 @@ So the mock is a **contract and wiring test**: it proves the module assembles
 the right request, parses a well-formed response and collects rates. It does
 not prove Tradeaze accepts that request. Use staging before releasing anything
 that changes the payload, and the mock for everything else.
+
+### Why the mock cannot reach a merchant install
+
+Four independent barriers:
+
+1. `.gitattributes` export-ignores `dev/`, so `composer require` ships no
+   fixtures module at all.
+2. `composer.json`'s `autoload.files` lists only `src/registration.php`.
+   Magento discovers modules through autoloaded registration files, so even if
+   `dev/` were present the module would never be registered.
+3. The `Tradeaze\DevFixtures\` namespace is mapped under `autoload-dev`,
+   which Composer ignores for dependencies — the class is not autoloadable in
+   a merchant install.
+4. Nothing in `src/` reads `tradeaze_dev/mock/url`.
+
+So a stray `tradeaze_dev/mock/url` row in a restored database is inert: the
+code that would read it is not installed. Point 2 also covers a
+`--prefer-source` install, where `export-ignore` does not apply.
+
+Activating it takes a deliberate act: copying the module into `app/code` and
+running `setup:upgrade`.
 
 ### Inbound webhooks work in neither mode by default
 
