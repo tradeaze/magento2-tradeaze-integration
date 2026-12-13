@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Standalone PHPUnit config for the module's unit tests.
+
+  src/Test/Unit/phpunit.xml runs the same tests from inside a Magento install,
+  using Magento's own dev/tests/unit bootstrap. That is the right config when
+  developing against the dev store, but it cannot run in CI without installing
+  Magento first. This config uses the repo's own bootstrap so the suite runs
+  against nothing but composer dependencies.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.6/phpunit.xsd"
+         bootstrap="../../src/Test/Unit/bootstrap.php"
+         colors="true"
+         beStrictAboutTestsThatDoNotTestAnything="true">
+    <testsuites>
+        <testsuite name="Tradeaze_ApiIntegration">
+            <directory>../../src/Test/Unit</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

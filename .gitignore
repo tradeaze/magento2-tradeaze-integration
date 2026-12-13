@@ -11,5 +11,12 @@
 # Tooling caches
 .php_cs.cache
 .phpcs-cache
-phpunit.result.cache
+.phpunit.result.cache
 .phpunit.cache
+
+# Local dev store (see docs/development.md)
+# Every lane installs its own Magento under dev/, named by the lane's
+# MAGENTO_DIR_NAME (dev/magento, dev/magento-2.4.9, ...). None are committed.
+/dev/magento*/
+/dev/.env
+/composer.lock

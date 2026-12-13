@@ -1,0 +1,117 @@
+# The local dev store. Started by ./dev/setup.sh.
+# The lane (Magento version, PHP version, service images, ports, install
+# directory) comes from dev/versions/<version>.env — see dev/setup.sh.
+# COMPOSE_PROJECT_NAME is set there, which is what keeps each lane's
+# containers and volumes separate.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        PHP_VERSION: ${PHP_VERSION:-8.3}
+        MAGENTO_DIR_NAME: ${MAGENTO_DIR_NAME:-magento}
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ..:/var/www/html:cached
+      # A bind mount into app/code rather than a composer path-repo symlink:
+      # Magento's template path validator rejects templates whose real path
+      # resolves outside the Magento root.
+      - ../src:/var/www/html/dev/${MAGENTO_DIR_NAME:-magento}/app/code/Tradeaze/ApiIntegration:cached
+      # Dev-only fixtures module (seeder + verifier). Never shipped: it lives
+      # under dev/ and is export-ignored from composer dist archives.
+      - ./fixtures/Tradeaze/DevFixtures:/var/www/html/dev/${MAGENTO_DIR_NAME:-magento}/app/code/Tradeaze/DevFixtures:cached
+      - composer-cache:/tmp/composer
+    environment:
+      REPO_ROOT: /var/www/html
+      BASE_URL: http://localhost:${HTTP_PORT:-8080}/
+      MAGENTO_VERSION: ${MAGENTO_VERSION:-2.4.8-p5}
+      MAGENTO_DIR_NAME: ${MAGENTO_DIR_NAME:-magento}
+      DEPLOY_SAMPLE_DATA: ${DEPLOY_SAMPLE_DATA:-0}
+      DB_HOST: db
+      DB_NAME: db
+      DB_USER: db
+      DB_PASSWORD: db
+      OPENSEARCH_HOST: opensearch
+      OPENSEARCH_PORT: "9200"
+      COMPOSER_HOME: /tmp/composer
+    depends_on:
+      db:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      tradeaze-mock:
+        condition: service_healthy
+
+  db:
+    image: ${DB_IMAGE:-mariadb:10.6}
+    # MySQL 8.4 turns binary logging on by default (MariaDB 10.6 does not).
+    # Magento creates stored functions during setup:install, which then needs
+    # either SUPER or this variable, otherwise the install dies with
+    # "SQLSTATE[HY000] 1419 You do not have the SUPER privilege". Both images
+    # accept the flag, and their entrypoints prepend the server binary when the
+    # first argument starts with a dash.
+    command: ["--log-bin-trust-function-creators=1"]
+    # MYSQL_* rather than MARIADB_*: the MariaDB image still honours these,
+    # and the MySQL 8.4 image used by the 2.4.9 lane only understands these.
+    environment:
+      MYSQL_DATABASE: db
+      MYSQL_USER: db
+      MYSQL_PASSWORD: db
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      # mysqladmin exists in both images; MariaDB's healthcheck.sh does not
+      # exist in the MySQL one.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  opensearch:
+    image: ${SEARCH_IMAGE:-opensearchproject/opensearch:2.19.6}
+    environment:
+      - cluster.name=opensearch-cluster
+      - node.name=opensearch-node
+      - discovery.type=single-node
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - DISABLE_SECURITY_PLUGIN=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - os-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200 >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # Local stand-in for the Tradeaze API (dev/CI only). Serves time-relative
+  # quote responses and records every request so tests can assert on the
+  # outgoing payload. The module reaches it only while tradeaze_dev/mock/url
+  # is set; see dev/mock-tradeaze/server.php.
+  tradeaze-mock:
+    image: php:8.3-cli
+    working_dir: /mock
+    command: ["php", "-S", "0.0.0.0:80", "/mock/server.php"]
+    volumes:
+      - ./mock-tradeaze:/mock:cached
+    ports:
+      - "${MOCK_PORT:-8081}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1/__requests\") === false ? 1 : 0);'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:
+  os-data:
+  composer-cache:
+    # Fixed name, so all lanes share one cache. Project-scoped volumes would
+    # make every new lane download the whole dependency graph again, which is
+    # by far the slowest step in booting one.
+    name: tradeaze-composer-cache

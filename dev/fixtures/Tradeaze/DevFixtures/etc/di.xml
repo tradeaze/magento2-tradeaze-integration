@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Tradeaze Ltd. All rights reserved.
+ * See COPYING.txt for license details.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Dev store only: lets the module be pointed at a local mock API even
+         though Helper\Config::getApiUrl() has no configuration seam.
+
+         Injected into the module's own abstract HTTP client rather than
+         registered as a preference for GuzzleHttp\Client. A preference would
+         apply store-wide — every Guzzle consumer in every area would gain the
+         middleware and a changed constructor signature. Magento propagates
+         arguments declared on an abstract type to its concrete children, so
+         this reaches exactly the four Tradeaze endpoint clients. -->
+    <type name="Tradeaze\ApiIntegration\Model\TradeazeEndpoints\ClientAbstract">
+        <arguments>
+            <argument name="httpClient" xsi:type="object">Tradeaze\DevFixtures\Http\MockRewritingClient</argument>
+        </arguments>
+    </type>
+
+    <!-- SeedRunner as a Proxy is load-bearing, not an optimisation. Magento
+         constructs every registered console command when bin/magento starts,
+         including during setup:install. Building the catalog, inventory and
+         store services at that point fails on a store that does not exist
+         yet, and setup:install dies reporting "The default website isn't
+         defined" with no hint that a third-party command caused it. -->
+    <type name="Tradeaze\DevFixtures\Console\Command\SeedCommand">
+        <arguments>
+            <argument name="runner" xsi:type="object">Tradeaze\DevFixtures\Model\SeedRunner\Proxy</argument>
+        </arguments>
+    </type>
+
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="tradeaze_dev_seed"
+                      xsi:type="object">Tradeaze\DevFixtures\Console\Command\SeedCommand</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

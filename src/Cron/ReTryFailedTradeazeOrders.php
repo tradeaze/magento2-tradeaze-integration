@@ -57,8 +57,10 @@ class ReTryFailedTradeazeOrders
     }
 
     /**
-     * Creates deliveries for orders whose payment has landed since placement, and retries
-     * failed delivery creation (up to 4 attempts before marking FAILED)
+     * Create deliveries for orders whose payment has landed, and retry failures
+     *
+     * Payment may land after placement, and delivery creation is retried up to
+     * 4 attempts before the order is marked FAILED.
      *
      * @return void
      * @throws AlreadyExistsException

@@ -29,24 +29,58 @@
         "source": "https://github.com/tradeaze/magento2-tradeaze-integration",
         "docs": "https://docs.tradeaze.app/"
     },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://mirror.mage-os.org/"
+        }
+    ],
     "require": {
         "php": "~8.2.0||~8.3.0||~8.4.0",
         "guzzlehttp/guzzle": "^7.0"
     },
     "require-dev": {
         "dealerdirect/phpcodesniffer-composer-installer": "^0.7 || ^1.0",
-        "magento/magento-coding-standard": "^38.0"
+        "magento/framework": "^103.0",
+        "magento/magento-coding-standard": "^41.0",
+        "magento/module-backend": "*",
+        "magento/module-catalog": "*",
+        "magento/module-checkout": "*",
+        "magento/module-config": "*",
+        "magento/module-directory": "*",
+        "magento/module-eav": "*",
+        "magento/module-inventory": "*",
+        "magento/module-inventory-api": "*",
+        "magento/module-inventory-distance-based-source-selection": "*",
+        "magento/module-inventory-sales-api": "*",
+        "magento/module-inventory-source-selection-api": "*",
+        "magento/module-quote": "*",
+        "magento/module-sales": "*",
+        "magento/module-shipping": "*",
+        "magento/module-store": "*",
+        "phpunit/phpunit": "^9.6"
     },
     "config": {
         "platform": {
             "php": "8.2.0"
         },
         "allow-plugins": {
-            "dealerdirect/phpcodesniffer-composer-installer": true
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "magento/*": true,
+            "mage-os/*": true
         }
     },
+    "scripts": {
+        "test:unit": "phpunit -c dev/phpunit/module-unit.xml",
+        "test:phpcs": "phpcs -p",
+        "test:unit-fixtures": "phpunit -c dev/fixtures/Tradeaze/DevFixtures/Test/Unit/phpunit.xml",
+        "test:unit-all": [
+            "@test:unit",
+            "@test:unit-fixtures"
+        ]
+    },
     "suggest": {
-        "magento/framework": "Required for running inside Magento 2.4.6–2.4.8",
+        "magento/framework": "Required for running inside Magento 2.4.6–2.4.9",
         "magento/inventory-api": "Required if using MSI stock/source functionality",
         "magento/inventory-sales-api": "Required if using MSI saleable quantity checks"
     },
@@ -60,6 +94,11 @@
         ],
         "psr-4": {
             "Tradeaze\\ApiIntegration\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tradeaze\\DevFixtures\\": "dev/fixtures/Tradeaze/DevFixtures/"
         }
     }
 }

@@ -1,0 +1,99 @@
+name: Dev store smoke test
+
+# Boots the full local dev store for each lane from dev/setup.sh alone, then
+# asserts the storefront renders, the Tradeaze fixtures are seeded, and a
+# basket produces Tradeaze rates from the mock API.
+# Slow (~30 min), so it runs on demand, weekly, when the dev environment
+# changes, and on pull requests touching src/ — where a regression would
+# otherwise reach merchants unnoticed.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+  push:
+    paths:
+      - 'dev/**'
+      - '.github/workflows/dev-store-smoke.yml'
+  pull_request:
+    paths:
+      - 'dev/**'
+      # The acceptance test exists to guard the carrier, so it has to run when
+      # the carrier changes. Only on pull_request: pushes to src/** stay on the
+      # fast CI workflow, and this job takes ~30 minutes.
+      - 'src/**'
+      - '.github/workflows/dev-store-smoke.yml'
+
+# Least privilege: this job only reads the checkout and boots containers.
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-store-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose-store:
+    name: Magento ${{ matrix.magento }} store
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # One entry per lane in dev/versions/. Adding a Magento release means
+        # adding a file there and a version here.
+        magento: ['2.4.7', '2.4.8', '2.4.9']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Raise vm.max_map_count for OpenSearch
+        run: sudo sysctl -w vm.max_map_count=262144
+
+      - name: Run one-command setup
+        run: ./dev/setup.sh --magento ${{ matrix.magento }}
+
+      - name: Verify Tradeaze fixtures were seeded
+        # Asserted separately from the storefront checks so that a failure
+        # here is unambiguously a fixture problem, not a carrier problem.
+        run: |
+          . dev/versions/${{ matrix.magento }}.env
+          docker compose -f dev/docker-compose.yml \
+            --env-file dev/versions/${{ matrix.magento }}.env \
+            exec -T -u www-data -w "/var/www/html/dev/$MAGENTO_DIR_NAME" web \
+            bin/magento tradeaze:dev:seed --verify
+
+      - name: Smoke test storefront + admin (incl. Tradeaze config section)
+        run: |
+          . dev/versions/${{ matrix.magento }}.env
+          ./dev/scripts/smoke-test.sh "http://localhost:$HTTP_PORT"
+
+      - name: End-to-end acceptance test against the mock Tradeaze API
+        # Proves the full chain — basket, carrier, API call, collected rates —
+        # and asserts the OUTGOING payload (pickup postcode, dimensions,
+        # weight), which is what catches the module assembling a request full
+        # of empty strings. Needs no Tradeaze credentials.
+        run: LANE=${{ matrix.magento }} ./dev/scripts/acceptance-test.sh
+
+      - name: Verify module enabled
+        run: |
+          . dev/versions/${{ matrix.magento }}.env
+          docker compose -f dev/docker-compose.yml \
+            --env-file dev/versions/${{ matrix.magento }}.env \
+            exec -T -u www-data -w "/var/www/html/dev/$MAGENTO_DIR_NAME" web \
+            bin/magento module:status Tradeaze_ApiIntegration \
+            | tee /dev/stderr | grep -q 'enabled'
+
+      - name: Re-run setup to prove idempotence
+        run: ./dev/setup.sh --magento ${{ matrix.magento }}
+
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          . dev/versions/${{ matrix.magento }}.env
+          DC="docker compose -f dev/docker-compose.yml --env-file dev/versions/${{ matrix.magento }}.env"
+          echo "--- mock Tradeaze API request log ---"
+          curl -sS "http://localhost:$MOCK_PORT/__requests" || true
+          echo
+          $DC ps || true
+          $DC logs --tail=150 || true
+          $DC exec -T web bash -c "tail -n 100 /var/www/html/dev/$MAGENTO_DIR_NAME/var/log/*.log" || true

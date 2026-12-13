@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: these jobs only ever read the checkout. Without this,
+# workflows run with the repository default, which may include write scopes.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: PHPUnit (PHP ${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.2', '8.3', '8.4']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: bcmath, ctype, curl, dom, ftp, gd, iconv, intl, mbstring, openssl, simplexml, soap, sockets, sodium, xsl, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php${{ matrix.php-version }}-${{ hashFiles('composer.json') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php${{ matrix.php-version }}-
+
+      - name: Resolve against this job's PHP, not the pinned platform
+        # composer.json pins config.platform.php to the minimum supported
+        # runtime. Unset it here so each matrix job genuinely resolves (and
+        # tests) the dependency set for its own PHP version.
+        run: composer config --unset platform.php
+
+      - name: Install dependencies (Magento framework via Mage-OS mirror)
+        run: composer update --no-interaction --no-progress --prefer-dist
+
+      - name: Show resolved Magento framework version
+        # The Mage-OS repo may satisfy magento/framework via the replacing
+        # mage-os/framework package, so match either name.
+        run: composer show | grep -E "^(mage-os|magento)/framework" || true
+
+      - name: Run module unit tests
+        # src/Test/Unit/phpunit.xml targets Magento's own unit bootstrap and
+        # only runs from inside an install; this config runs the same suite
+        # against composer dependencies alone.
+        run: vendor/bin/phpunit -c dev/phpunit/module-unit.xml
+
+      - name: Run dev-fixtures unit tests
+        run: vendor/bin/phpunit -c dev/fixtures/Tradeaze/DevFixtures/Test/Unit/phpunit.xml
+
+  phpcs:
+    name: PHP_CodeSniffer (Magento2 standard)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, ftp, gd, iconv, intl, mbstring, openssl, simplexml, soap, sockets, sodium, xsl, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.3-${{ hashFiles('composer.json') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.3-
+
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+
+      - name: Run phpcs
+        run: vendor/bin/phpcs -p
